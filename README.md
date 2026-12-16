@@ -1,4 +1,6 @@
-# Page to PDF Clipper
+# PickPecker
+
+*Peck, pick, PDF.*
 
 Chrome extension (Manifest V3): pick parts of a page, tidy them in an editor, save as PDF.
 
@@ -8,7 +10,7 @@ Chrome extension (Manifest V3): pick parts of a page, tidy them in an editor, sa
 3. Right-click the extension → **Options** to set the default folder and paper size.
 
 ## Step 1 - pick (click the toolbar icon)
-- A draggable **Clip to PDF** panel opens (drag by its header; position is remembered; **?** shows help).
+- A draggable **PickPecker** panel opens (drag by its header; position is remembered; **?** shows help).
 - Click a block to add it, or drag a box to select several at once.
 - Click inside a selected block to remove that part; click a removed part to add it back.
 - **Up / Down** arrows grow or shrink the highlight, **Esc** cancels, **Auto** picks the main content.

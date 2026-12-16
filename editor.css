@@ -8,7 +8,7 @@ body{display:grid;grid-template-columns:280px minmax(0,1fr);grid-template-rows:a
 .stripes i:nth-child(1){background:#ffd800}.stripes i:nth-child(2){background:#ffaf00}.stripes i:nth-child(3){background:#ff8205}.stripes i:nth-child(4){background:#fa500f}.stripes i:nth-child(5){background:#e10500}
 .top .bar{display:flex;align-items:center;gap:12px;height:55px;padding:0 16px}
 .brand{display:flex;align-items:center;gap:8px;width:250px;flex:none;font-size:15px;letter-spacing:-.01em}
-.brand svg{width:20px;height:20px;color:#fa500f}
+.brand img{width:22px;height:22px}
 .title{flex:1;min-width:120px;max-width:560px;display:flex;align-items:center;gap:8px;padding:0 10px;background:#fff;border:1px solid #e8dfc2;border-radius:10px;color:#a8a29e}
 .title:focus-within{border-color:#fa500f;color:#fa500f}
 .title input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:600 14px inherit;font-family:inherit;color:#1e1e1e;padding:8px 0}

@@ -1,10 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "Page to PDF Clipper",
+  "name": "PickPecker: Save Web Pages as Clean PDF",
   "version": "1.0.0",
-  "description": "Hover over a page, pick the parts you want, and save them as a clean PDF (images included) into a default folder.",
+  "description": "Peck, pick, PDF. Pick the parts of a web page you want and save them as a clean PDF, images included.",
   "action": {
-    "default_title": "Pick parts of this page and save as PDF",
+    "default_title": "PickPecker: peck, pick, PDF",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png",

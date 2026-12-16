@@ -51,7 +51,6 @@
     shadow = host.attachShadow({ mode: 'open' });
     const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
     const ICON = {
-      doc: '<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
       help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
       x: '<path d="M6 6l12 12M18 6L6 18"/>',
       folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
@@ -79,7 +78,8 @@
   .stripes i:nth-child(1){background:#ffd800}.stripes i:nth-child(2){background:#ffaf00}.stripes i:nth-child(3){background:#ff8205}.stripes i:nth-child(4){background:#fa500f}.stripes i:nth-child(5){background:#e10500}
   .head{display:flex;align-items:center;gap:8px;padding:10px 10px 8px 14px;cursor:grab;touch-action:none;user-select:none}
   .head *{cursor:grab}.head.drag,.head.drag *{cursor:grabbing}
-  .head .logo{color:#fa500f;display:flex}
+  .head .logo{display:flex}
+  .head .logo svg{width:22px;height:22px;stroke:none}
   .head b{flex:1;font-size:14px;letter-spacing:-.01em}
   .ib{display:flex;align-items:center;justify-content:center;width:28px;height:28px;border:0;border-radius:8px;background:transparent;color:#57534e}
   .head .ib,.head .ib *{cursor:pointer}
@@ -118,7 +118,7 @@
 <div class="marq" id="marq"></div>
 <div class="bar" id="bar">
   <div class="stripes"><i></i><i></i><i></i><i></i><i></i></div>
-  <div class="head" id="head"><span class="logo">${svg(ICON.doc)}</span><b>Clip to PDF</b>
+  <div class="head" id="head"><span class="logo"><svg class="bird" viewBox="0 0 1024 1024" aria-hidden="true"><rect width="1024" height="1024" rx="220" fill="#fff1c2"/><path fill="#1e1e1e" d="M190 1023 250 640 560 600 660 1023Z"/><circle cx="440" cy="480" r="250" fill="#1e1e1e"/><path fill="#e10500" d="M230 380 90 80 330 190 380 40 500 180 640 120 650 330ZM200 440a245 210 0 0 1 490 0Z"/><path fill="#ff8205" d="M640 390 990 530 645 565Z"/><path fill="#fff" d="M205 520H665L650 610 420 640 300 900H235L290 610Z"/><circle cx="520" cy="450" r="65" fill="#fff"/><circle cx="535" cy="455" r="35" fill="#1e1e1e"/></svg></span><b>PickPecker</b>
     <button class="ib" id="helpBtn" title="How to use">${svg(ICON.help)}</button>
     <button class="ib" id="cancel" title="Close (Esc)">${svg(ICON.x)}</button></div>
   <div class="body">
