@@ -1,4 +1,4 @@
-// Service worker: starts the picker, fetches images (bypassing page CORS),
+// Service worker: starts the picker, fetches images it is allowed to read,
 // opens the editor tab, and prints the editor tab to PDF via the DevTools protocol.
 
 const DEFAULTS = { rootFolder: 'WebPagePDFs', paper: 'A4', includeHeader: true };
@@ -71,7 +71,9 @@ async function openEditor(key) {
 }
 
 async function fetchImage(url) {
-  const r = await fetch(url, { credentials: 'include' });
+  // activeTab covers the clicked page's own origin (with cookies). Other hosts only allow this if they send
+  // CORS headers; when both attempts fail, the editor tab loads the image directly from its address.
+  const r = await fetch(url, { credentials: 'include' }).catch(() => fetch(url, { credentials: 'omit' }));
   if (!r.ok) throw new Error('HTTP ' + r.status);
   const buf = await r.arrayBuffer();
   let type = (r.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();

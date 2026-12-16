@@ -166,7 +166,16 @@
   $('name').value = deriveName();
 
   const setStatus = (t, cls) => { $('status').textContent = t || ''; $('status').className = cls || ''; };
-  if (data.failedImages) setStatus(`${data.failedImages} image(s) could not be embedded.`, 'err');
+  // Images that could not be embedded are loaded from their address here; printing must wait for them.
+  const imagesReady = () => Promise.all([...c.querySelectorAll('img')].map((im) => im.complete || new Promise((done) => {
+    im.addEventListener('load', done, { once: true });
+    im.addEventListener('error', done, { once: true });
+    setTimeout(done, 15000);
+  })));
+  imagesReady().then(() => {
+    const broken = [...c.querySelectorAll('img')].filter((im) => im.complete && !im.naturalWidth).length;
+    if (broken) setStatus(`${broken} image(s) could not be loaded.`, 'err');
+  });
 
   // ---------- undo ----------
   const hist = [];
@@ -455,6 +464,7 @@
       try {
         // 1) Print everything as ONE file. Only split if it is genuinely too big.
         setStatus('Creating PDF…');
+        await imagesReady();
         await new Promise((r) => setTimeout(r, 150));
         const whole = await printNow(base);
         const size = whole.ok ? Math.floor(whole.b64.length * 0.75) : whole.bytes;

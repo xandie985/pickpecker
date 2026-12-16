@@ -675,19 +675,18 @@
   }
   async function inlineImages(ctx) {
     const items = ctx.images;
-    let done = 0, next = 0, failed = 0;
+    let done = 0, next = 0;
     async function worker() {
       while (next < items.length) {
         const it = items[next++];
         let data = null;
         for (const u of it.urls) { data = await fetchData(u); if (data) break; }
         if (data) it.el.setAttribute('src', data);
-        else { it.el.setAttribute('src', it.urls[it.urls.length - 1]); failed++; }
+        else it.el.setAttribute('src', it.urls[it.urls.length - 1]);   // the editor tab loads it from there
         setStatus(`Embedding images ${++done}/${items.length}…`);
       }
     }
     await Promise.all(Array.from({ length: Math.min(6, items.length) }, worker));
-    return failed;
   }
 
   // ---------- output ----------
@@ -756,7 +755,7 @@ figure{margin:1em 0}figcaption{font-size:9.5pt;color:#555}`;
       };
       const clones = roots.map((r) => cloneEl(r, ctx, null, true)).filter(Boolean);
       if (!clones.length) throw new Error('Nothing visible in the selection.');
-      const failed = await inlineImages(ctx);
+      await inlineImages(ctx);
       const html = buildHtml(clones, ctx, location.href);
 
       const cfgKey = ui.saveCfg.checked ? savedKey : null;
@@ -768,7 +767,6 @@ figure{margin:1em 0}figcaption{font-size:9.5pt;color:#555}`;
         [draftKey]: {
           html, title: document.title, url: location.href, relPath: ui.rel.value, cfgKey,
           margins: defCfg.margins || null, paper: defCfg.paper || null, landscape: !!defCfg.landscape, breakLevel: defCfg.breakLevel || 0, tight: !!defCfg.tight,
-          failedImages: failed,
         },
       });
       const res = await chrome.runtime.sendMessage({ type: 'openEditor', key: draftKey });
