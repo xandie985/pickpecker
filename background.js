@@ -71,8 +71,7 @@ async function openEditor(key) {
 }
 
 async function fetchImage(url) {
-  // activeTab covers the clicked page's own origin (with cookies). Other hosts only allow this if they send
-  // CORS headers; when both attempts fail, the editor tab loads the image directly from its address.
+  // If this fails, retry without cookies; failing that, the editor tab loads the image from its address.
   const r = await fetch(url, { credentials: 'include' }).catch(() => fetch(url, { credentials: 'omit' }));
   if (!r.ok) throw new Error('HTTP ' + r.status);
   const buf = await r.arrayBuffer();
