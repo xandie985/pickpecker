@@ -79,7 +79,7 @@
   .head{display:flex;align-items:center;gap:8px;padding:10px 10px 8px 14px;cursor:grab;touch-action:none;user-select:none}
   .head *{cursor:grab}.head.drag,.head.drag *{cursor:grabbing}
   .head .logo{display:flex}
-  .head .logo svg{width:22px;height:22px;stroke:none}
+  .head .logo img{width:24px;height:24px;pointer-events:none}
   .head b{flex:1;font-size:14px;letter-spacing:-.01em}
   .ib{display:flex;align-items:center;justify-content:center;width:28px;height:28px;border:0;border-radius:8px;background:transparent;color:#57534e}
   .head .ib,.head .ib *{cursor:pointer}
@@ -118,7 +118,7 @@
 <div class="marq" id="marq"></div>
 <div class="bar" id="bar">
   <div class="stripes"><i></i><i></i><i></i><i></i><i></i></div>
-  <div class="head" id="head"><span class="logo"><svg class="bird" viewBox="0 0 1024 1024" aria-hidden="true"><rect width="1024" height="1024" rx="220" fill="#fff1c2"/><path fill="#1e1e1e" d="M190 1023 250 640 560 600 660 1023Z"/><circle cx="440" cy="480" r="250" fill="#1e1e1e"/><path fill="#e10500" d="M230 380 90 80 330 190 380 40 500 180 640 120 650 330ZM200 440a245 210 0 0 1 490 0Z"/><path fill="#ff8205" d="M640 390 990 530 645 565Z"/><path fill="#fff" d="M205 520H665L650 610 420 640 300 900H235L290 610Z"/><circle cx="520" cy="450" r="65" fill="#fff"/><circle cx="535" cy="455" r="35" fill="#1e1e1e"/></svg></span><b>PickPecker</b>
+  <div class="head" id="head"><span class="logo"><img src="${chrome.runtime.getURL('icons/icon48.png')}" alt=""></span><b>PickPecker</b>
     <button class="ib" id="helpBtn" title="How to use">${svg(ICON.help)}</button>
     <button class="ib" id="cancel" title="Close (Esc)">${svg(ICON.x)}</button></div>
   <div class="body">
