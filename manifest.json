@@ -1,7 +1,8 @@
 {
   "manifest_version": 3,
   "name": "PickPecker: Save Web Pages as Clean PDF",
-  "version": "1.0.0",
+  "version": "1.0.1",
+  "minimum_chrome_version": "102",
   "description": "Peck, pick, PDF. Pick the parts of a web page you want and save them as a clean PDF, images included.",
   "action": {
     "default_title": "PickPecker: peck, pick, PDF",

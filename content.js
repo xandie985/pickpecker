@@ -1,7 +1,16 @@
 // Injected on toolbar-icon click. Hover/click to pick blocks (and carve parts out of them),
 // then "Finish" cleans the selection, inlines images and opens the editor tab.
 (() => {
-  if (window.__wp2pdf) { window.__wp2pdf.toggle(); return; }
+  // Reuse a live instance; replace one left behind by an earlier version of the extension (its
+  // chrome.runtime is disconnected after a reload or update, so it can no longer work).
+  if (window.__wp2pdf) {
+    let alive = false;
+    try { alive = !!(window.__wp2pdf.alive && window.__wp2pdf.alive()); } catch (e) { /* stale */ }
+    if (alive) { window.__wp2pdf.toggle(); return; }
+    try { window.__wp2pdf.stop && window.__wp2pdf.stop(); } catch (e) { /* stale */ }
+    document.getElementById('wp2pdf-host')?.remove();
+    document.documentElement.classList.remove('wp2pdf-on');
+  }
 
   const SEL = 'data-wp2pdf-sel';
   const EX = 'data-wp2pdf-ex';
@@ -101,7 +110,6 @@
   label.sw input::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s}
   label.sw input:checked{background:#fa500f}label.sw input:checked::after{left:16px}
   select{width:100%;padding:6px 8px;border:1px solid #e8dfc2;border-radius:8px;background:#fff;color:#1e1e1e;font:12px system-ui;display:none}
-  #saveCfg:checked ~ * {}
   .bar.remember select{display:block}
   .tools{display:flex;gap:6px}
   .tools button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:7px 4px;border:1px solid #e8dfc2;border-radius:10px;background:#fff;color:#1e1e1e;font:12px system-ui}
@@ -776,7 +784,11 @@ figure{margin:1em 0}figcaption{font-size:9.5pt;color:#555}`;
   }
 
   // ---------- boot ----------
-  window.__wp2pdf = { toggle() { if (state.active) teardown(); else init(); } };
+  window.__wp2pdf = {
+    toggle() { if (state.active) teardown(); else init(); },
+    alive: () => !!(chrome.runtime && chrome.runtime.id),
+    stop() { state.busy = false; teardown(); },
+  };
   async function init() {
     try {
       const s = await chrome.storage.local.get(['keepStyle', 'includeHeader']);

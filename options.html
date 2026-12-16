@@ -4,10 +4,13 @@
 <meta charset="utf-8">
 <title>PickPecker – Settings</title>
 <style>
-  body{font:14px system-ui,sans-serif;margin:16px;min-width:340px;color:#111}
-  label{display:block;margin:12px 0 4px;font-weight:600}
-  input[type=text],select{width:100%;padding:6px 8px;font:inherit;box-sizing:border-box}
-  .note{color:#555;font-size:12px;margin-top:4px}
+  body{font:14px/1.45 Inter,system-ui,"Segoe UI",sans-serif;margin:0;padding:16px;min-width:340px;color:#1e1e1e;background:#fffaeb;
+       border-top:5px solid;border-image:linear-gradient(90deg,#ffd800 20%,#ffaf00 0 40%,#ff8205 0 60%,#fa500f 0 80%,#e10500 0) 1}
+  label{display:block;margin:14px 0 6px;font-weight:600}
+  input[type=text],select{width:100%;padding:8px 10px;font:inherit;box-sizing:border-box;border:1px solid #e8dfc2;border-radius:10px;background:#fff;outline:0}
+  input[type=text]:focus,select:focus{border-color:#fa500f}
+  input[type=checkbox]{accent-color:#fa500f}
+  .note{color:#78716c;font-size:12px;margin-top:6px}
   #saved{color:#137333;height:18px;margin-top:12px}
   .chk{font-weight:400;display:flex;gap:6px;align-items:center}
 </style>
@@ -15,7 +18,7 @@
 <body>
   <label for="root">Default folder (inside your Downloads folder)</label>
   <input type="text" id="root" spellcheck="false">
-  <div class="note">PDFs go to <code>Downloads/&lt;this folder&gt;/&lt;optional subfolder&gt;/&lt;page title&gt;.pdf</code>.
+  <div class="note">PDFs go to <code>Downloads/&lt;this folder&gt;/&lt;optional subfolder&gt;/&lt;main heading&gt;.pdf</code>.
     Chrome can only write inside Downloads. To land in Google Drive, point Chrome's download location
     (Settings → Downloads) at your Drive for Desktop folder.</div>
 

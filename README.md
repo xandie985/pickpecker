@@ -1,10 +1,14 @@
 # PickPecker
 
-*Peck, pick, PDF.*
+![PickPecker: Peck, pick, PDF.](docs/cover.png)
 
-Chrome extension (Manifest V3): pick parts of a page, tidy them in an editor, save as PDF.
+*Peck, pick, PDF.* A Chrome extension that saves only the parts of a web page you want as a clean PDF, images included.
 
-## Install
+[Website](https://xandie985.github.io/pickpecker/) · [Privacy policy](https://xandie985.github.io/pickpecker/privacy.html) · [Report an issue](https://github.com/xandie985/pickpecker/issues)
+
+## Install (developer)
+Requires Chrome 102 or later.
+
 1. Open `chrome://extensions`, enable **Developer mode**.
 2. **Load unpacked** → choose this folder. (After updating the files, click the reload icon on the extension.)
 3. Right-click the extension → **Options** to set the default folder and paper size.
@@ -34,8 +38,6 @@ Chrome extension (Manifest V3): pick parts of a page, tidy them in an editor, sa
   structure may not match (you'll see a message).
 
 ## Contributing and license
-[Website](https://xandie985.github.io/pickpecker/) · [Privacy policy](https://xandie985.github.io/pickpecker/privacy.html)
-
 Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). Merges require the owner's approval.
 
 Source-available, **all rights reserved**: you may not copy, redistribute or republish this project without written
