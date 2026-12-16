@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "Page to PDF Clipper",
+  "version": "1.0.0",
+  "description": "Hover over a page, pick the parts you want, and save them as a clean PDF (images included) into a default folder.",
+  "action": {
+    "default_title": "Pick parts of this page and save as PDF",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "background": { "service_worker": "background.js" },
+  "options_ui": { "page": "options.html", "open_in_tab": false },
+  "permissions": ["activeTab", "scripting", "downloads", "debugger", "storage", "unlimitedStorage"],
+  "host_permissions": ["<all_urls>"]
+}
