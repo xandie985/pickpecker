@@ -1,0 +1,31 @@
+PickPecker Source-Available License
+
+Copyright (c) 2026 Sandeep Kumar. All rights reserved.
+
+This software, including its source code, name, icon, artwork, designs and
+documentation (the "Work"), is owned by Sandeep Kumar. The source is published
+so that it can be read, reviewed and improved. It is NOT open-source software.
+
+You may:
+  1. View and read the source code.
+  2. Fork this repository on GitHub and change your fork solely to prepare a
+     pull request or issue report for this repository.
+  3. Run a copy locally solely to test such a contribution.
+  4. Install and use the official extension published by the copyright owner.
+
+Without prior written permission from the copyright owner, you may not:
+  - copy, redistribute, publish, sublicense or sell the Work or any part of it;
+  - modify it or create derivative works, except as allowed in item 2;
+  - publish it or a derivative to the Chrome Web Store or any other store;
+  - use the PickPecker name, woodpecker icon or artwork.
+
+Rights required by the GitHub Terms of Service for public repositories (viewing
+and forking) are not limited by this license.
+
+Contributions: by submitting a contribution you confirm that you have the right
+to submit it, and you grant the copyright owner a perpetual, worldwide,
+royalty-free, irrevocable license to use, modify, relicense and distribute it
+as part of the Work.
+
+THE WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND. THE COPYRIGHT OWNER
+IS NOT LIABLE FOR ANY CLAIM OR DAMAGES ARISING FROM THE WORK OR ITS USE.

@@ -32,3 +32,11 @@ Chrome extension (Manifest V3): pick parts of a page, tidy them in an editor, sa
 - Doesn't work on `chrome://` pages, the Web Store, or the built-in PDF viewer.
 - Saved configs match by CSS path first, then by the element's own tag + classes; pages with very different
   structure may not match (you'll see a message).
+
+## Contributing and license
+[Website](https://xandie985.github.io/pickpecker/) · [Privacy policy](https://xandie985.github.io/pickpecker/privacy.html)
+
+Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). Merges require the owner's approval.
+
+Source-available, **all rights reserved**: you may not copy, redistribute or republish this project without written
+permission. See [LICENSE](LICENSE).
