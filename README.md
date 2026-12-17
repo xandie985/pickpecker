@@ -34,6 +34,11 @@ Requires Chrome 102 or later.
   to your Drive for Desktop folder.
 - PDF rendering uses the `debugger` permission; Chrome shows a "started debugging this browser" banner briefly.
 - Doesn't work on `chrome://` pages, the Web Store, or the built-in PDF viewer.
+- Pages that wrap their content in an iframe (Hugging Face Spaces, Gradio/Streamlit apps, embedded readers) open the
+  picker inside that frame; the panel's **Use outer page / Use embedded page** button switches frames.
+- Web components (shadow DOM), KaTeX/MathJax math (saved as MathML), layered charts such as Plotly, collapsed
+  `<details>`, CSS background images and embedded iframes (same-origin copied, others linked; YouTube as a thumbnail)
+  are captured.
 - Saved configs match by CSS path first, then by the element's own tag + classes; pages with very different
   structure may not match (you'll see a message).
 

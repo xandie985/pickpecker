@@ -196,7 +196,7 @@
 
   // Remove empty paragraphs, blank <br> runs and whitespace-only wrappers, then tighten spacing.
   function compact() {
-    const KEEP = 'img,svg,video,canvas,table,hr,iframe,picture,object,embed';
+    const KEEP = 'img,svg,math,video,canvas,table,hr,iframe,picture,object,embed';
     const blank = (t) => !t.replace(/[\s\u00a0\u200b\u200c\u200d\ufeff]+/g, '');
     const wasTight = tight;
     snap();
@@ -210,7 +210,7 @@
       if (!prev || !next || (prev.nodeName === 'BR')) { br.remove(); removed++; }
     }
     for (const el of [...c.querySelectorAll('*')].reverse()) {
-      if (!el.isConnected || el.closest('pre') || el.closest('table') || el.tagName === 'BR') continue;
+      if (!el.isConnected || el.closest('pre') || el.closest('table') || el.closest('math') || el.tagName === 'BR') continue;
       if (el.matches(KEEP) || el.querySelector(KEEP)) continue;
       if (blank(el.textContent)) { el.remove(); removed++; }
     }
