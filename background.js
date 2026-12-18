@@ -4,15 +4,58 @@
 const DEFAULTS = { rootFolder: 'WebPagePDFs', paper: 'A4', includeHeader: true };
 const PAPER_IN = { A4: [8.27, 11.69], Letter: [8.5, 11] };
 
-chrome.action.onClicked.addListener(async (tab) => {
+chrome.action.onClicked.addListener((tab) => launch(tab, null));
+
+// Many pages (Hugging Face Spaces, Gradio/Streamlit apps, embedded readers, docs portals) are only a thin
+// shell around an <iframe> that holds the real content. Look at every frame and start the picker in the
+// one that holds the page's content; the panel lets the user switch to another frame.
+function probeFrame() {
+  let active = false;
+  try { active = !!(window.__wp2pdf && window.__wp2pdf.isActive && window.__wp2pdf.isActive()); } catch (e) { /* stale */ }
+  const b = document.body;
+  return {
+    top: window === window.top, host: location.host, href: location.href, title: document.title,
+    w: innerWidth, h: innerHeight, text: b ? (b.innerText || '').length : 0, active,
+  };
+}
+
+async function launch(tab, forceFrameId) {
+  const tabId = tab.id;
   try {
-    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content.js'] });
+    let info = [];
+    try {
+      const res = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: probeFrame });
+      info = res.filter((r) => r && r.result).map((r) => ({ frameId: r.frameId, ...r.result }));
+    } catch (e) { /* fall back to the top frame */ }
+    const top = info.find((f) => f.frameId === 0) || { frameId: 0, w: 1, h: 1, text: 0, host: '' };
+    const topArea = Math.max(1, top.w * top.h);
+    // Frames worth offering: big enough to be content (not ads, trackers or widgets) and holding some text.
+    const frames = info.filter((f) => f.frameId === 0 || (f.w * f.h >= 0.25 * topArea && f.text >= 200));
+    let target = forceFrameId;
+    if (target == null) {
+      const active = info.find((f) => f.active);
+      if (active) target = active.frameId;       // toggles the open picker off
+      else {
+        const main = frames
+          .filter((f) => f.frameId !== 0 && f.w * f.h >= 0.5 * topArea && (f.text >= 0.5 * top.text || top.text < 2000))
+          .sort((a, b) => b.text - a.text)[0];
+        target = main ? main.frameId : 0;
+      }
+    }
+    const ctx = {
+      frameId: target, topUrl: tab.url || '', topTitle: tab.title || '',
+      frames: frames.map((f) => ({ frameId: f.frameId, host: f.host, top: f.frameId === 0 })),
+    };
+    await chrome.scripting.executeScript({
+      target: { tabId, frameIds: [target] }, func: (c) => { window.__wp2pdfCtx = c; }, args: [ctx],
+    });
+    await chrome.scripting.executeScript({ target: { tabId, frameIds: [target] }, files: ['content.js'] });
   } catch (e) {
-    chrome.action.setBadgeBackgroundColor({ tabId: tab.id, color: '#d93025' });
-    chrome.action.setBadgeText({ tabId: tab.id, text: '!' });
-    setTimeout(() => chrome.action.setBadgeText({ tabId: tab.id, text: '' }), 3000);
+    chrome.action.setBadgeBackgroundColor({ tabId, color: '#d93025' });
+    chrome.action.setBadgeText({ tabId, text: '!' });
+    setTimeout(() => chrome.action.setBadgeText({ tabId, text: '' }), 3000);
   }
-});
+}
 
 // Drafts (cleaned HTML handed to the editor) live in storage.local; drop them when the editor closes.
 async function purgeDrafts() {
@@ -35,6 +78,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   switch (msg && msg.type) {
     case 'fetchImage':
       fetchImage(msg.url).then(sendResponse, (e) => sendResponse({ ok: false, error: String(e) }));
+      return true;
+    case 'startPicker':      // the panel's "switch frame" button
+      if (!sender.tab || typeof msg.frameId !== 'number') return false;
+      launch(sender.tab, msg.frameId).then(() => sendResponse({ ok: true }));
       return true;
     case 'expectDownload':
       chrome.storage.session.set({ ['dl_' + msg.url]: msg.filename }).then(() => sendResponse({ ok: true }));

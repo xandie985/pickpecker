@@ -33,11 +33,13 @@
   const excluded = new Set();   // parts inside selected blocks that are carved out
   const state = { active: false, base: null, level: 0, busy: false, header: true, cfg: null, cfgKey: null };
   const keys = { site: location.host, section: null };
+  let frameCtx = { frames: [], frameId: 0, topUrl: '', topTitle: '' };
+  const inSubframe = window !== window.top;
   { const seg = location.pathname.split('/').filter(Boolean)[0]; if (seg) keys.section = location.host + '/' + seg; }
   let host, shadow, ui, styleEl;
 
   // ---------- helpers ----------
-  const abs = (u) => { try { return new URL(u, document.baseURI).href; } catch (e) { return null; } };
+  const abs = (u, base) => { try { return new URL(u, base || document.baseURI).href; } catch (e) { return null; } };
   const inUI = (e) => host && e.composedPath().includes(host);
   const isImageUrl = (u) => { try { return IMG_EXT.test(new URL(u).pathname); } catch (e) { return false; } };
   const within = (set, el) => { for (const s of set) if (s !== el && s.contains(el)) return true; return false; };
@@ -118,6 +120,10 @@
   .primary:hover{background:#fa500f}
   [hidden]{display:none !important}
   button:disabled{opacity:.45;cursor:default}
+  .frame{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #eee6cc;border-radius:10px;padding:6px 8px 6px 10px;font-size:11.5px;color:#57534e}
+  .frame span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .frame button{border:1px solid #e8dfc2;border-radius:8px;background:#fff0c2;color:#1e1e1e;font:600 11px system-ui;padding:4px 8px;white-space:nowrap}
+  .frame button:hover{background:#ffd800}
   #status{font-size:12px;word-break:break-word;color:#57534e;border-radius:8px;padding:6px 9px;background:#fff}
   #status:empty{display:none}
   #status.ok{background:#ecfdf3;color:#166534}#status.err{background:#fef2f2;color:#b91c1c}#status.warn{background:#fff0c2;color:#854d0e}
@@ -131,6 +137,7 @@
     <button class="ib" id="cancel" title="Close (Esc)">${svg(ICON.x)}</button></div>
   <div class="body">
     <div class="chips"><div class="chip"><strong id="nSel">0</strong>selected</div><div class="chip"><strong id="nEx">0</strong>removed</div></div>
+    <div class="frame" id="frameRow" hidden><span id="frameLbl"></span><button id="frameBtn"></button></div>
     <div class="legend"><span><i style="background:#ffaf00"></i>Add</span><span><i style="background:#fa500f"></i>Selected</span><span><i style="background:#e10500"></i>Remove</span><span><i style="background:#15803d"></i>Restore</span></div>
     <div class="help" id="help">
       <kbd>Click</kbd><span>Select a block</span>
@@ -156,7 +163,8 @@
 
     ui = {};
     for (const id of ['hover', 'tag', 'bar', 'head', 'helpBtn', 'help', 'nSel', 'nEx', 'rel', 'keep', 'saveCfg', 'scope', 'optSite', 'optSection',
-      'main', 'clear', 'delCfg', 'cancel', 'finish', 'status', 'marq']) ui[id] = shadow.getElementById(id);
+      'main', 'clear', 'delCfg', 'cancel', 'finish', 'status', 'marq', 'frameRow', 'frameLbl', 'frameBtn']) ui[id] = shadow.getElementById(id);
+    setupFrameRow();
     ui.optSite.textContent = 'Whole site · ' + keys.site;
     if (keys.section) ui.optSection.textContent = 'Section · /' + keys.section.split('/')[1];
     else ui.optSection.remove();
@@ -214,6 +222,24 @@
     };
     ui.head.addEventListener('pointerup', stop);
     ui.head.addEventListener('pointercancel', stop);
+  }
+
+  // ---------- frames ----------
+  // The service worker starts the picker in the frame that holds the content (e.g. the app iframe of a
+  // Hugging Face Space). Offer the other big frames of the tab, so a wrong guess is one click away.
+  function setupFrameRow() {
+    const others = (frameCtx.frames || []).filter((f) => f.frameId !== frameCtx.frameId);
+    if (!others.length) return;
+    const next = others.find((f) => !f.top) || others[0];
+    ui.frameRow.hidden = false;
+    ui.frameLbl.textContent = inSubframe ? 'Embedded page · ' + location.host : 'Outer page · ' + location.host;
+    ui.frameLbl.title = location.href;
+    ui.frameBtn.textContent = next.top ? 'Use outer page' : 'Use embedded page';
+    ui.frameBtn.title = 'Pick inside ' + (next.host || 'the other frame');
+    ui.frameBtn.onclick = () => {
+      teardown();
+      chrome.runtime.sendMessage({ type: 'startPicker', frameId: next.frameId }).catch(() => {});
+    };
   }
 
   function teardown() {
@@ -404,9 +430,40 @@
     refreshCount();
     setStatus('');
   }
+  const MAIN_SEL = 'article, main, [role=main], d-article, [itemprop=articleBody], #content, #main, .post, .article, ' +
+    '.entry-content, .post-content, .article-body, .article-content, .markdown-body, #readme, #mw-content-text, .prose, .content';
+  // The block holding most of the running text: each paragraph credits its parent and, less, its ancestors.
+  function densest() {
+    const score = new Map();
+    for (const p of document.querySelectorAll('p, pre, li, blockquote, td, h2, h3')) {
+      const n = (p.textContent || '').trim().length;
+      if (n < 40 || host.contains(p)) continue;
+      let e = p.parentElement, w = 1;
+      for (let i = 0; i < 4 && e && e !== document.documentElement; i++, e = e.parentElement, w *= 0.6) {
+        score.set(e, (score.get(e) || 0) + n * w);
+      }
+    }
+    let best = null, top = 0;
+    for (const [e, v] of score) if (v > top) { top = v; best = e; }
+    return best;
+  }
+  function findMain() {
+    const len = (e) => (e.innerText || '').trim().length;
+    const cands = [...document.querySelectorAll(MAIN_SEL)].filter((e) => !host.contains(e) && e.getBoundingClientRect().width > 150)
+      .map((e) => ({ e, n: len(e) })).filter((c) => c.n > 0);
+    const bodyLen = len(document.body) || 1;
+    if (cands.length) {
+      const most = Math.max(...cands.map((c) => c.n));
+      if (most >= 0.3 * bodyLen) {
+        // The tightest candidate that still holds nearly all of that text (an <article> inside <main>).
+        const good = cands.filter((c) => c.n >= 0.8 * most);
+        return good.reduce((a, b) => (a.e.contains(b.e) ? b : a)).e;
+      }
+    }
+    return densest() || document.body;
+  }
   function pickMain() {
-    const el = document.querySelector('article, main, [role=main], #content, #main, .post, .article, .entry-content')
-      || document.body;
+    const el = findMain();
     clearAll();
     addSelected(el);
     refreshCount();
@@ -519,13 +576,13 @@
     const cur = img.currentSrc || img.getAttribute('src') || '';
     const placeholder = !cur || (cur.startsWith('data:') && cur.length < 400);
     const out = [];
-    if (placeholder && lazy) out.push(abs(lazy));
-    else if (cur) out.push(cur.startsWith('data:') || cur.startsWith('blob:') ? cur : abs(cur));
+    if (placeholder && lazy) out.push(abs(lazy, img.baseURI));
+    else if (cur) out.push(cur.startsWith('data:') || cur.startsWith('blob:') ? cur : abs(cur, img.baseURI));
     if (!out.length) {
       const ss = img.getAttribute('srcset') || img.getAttribute('data-srcset');
       if (ss) {
         const last = ss.split(',').pop().trim().split(/\s+/)[0];
-        if (last) out.push(abs(last));
+        if (last) out.push(abs(last, img.baseURI));
       }
     }
     return out.filter(Boolean);
@@ -556,7 +613,191 @@
     if (!c.getAttribute('viewBox')) c.setAttribute('viewBox', `0 0 ${Math.round(r.width)} ${Math.round(r.height)}`);
     c.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
     c.style.color = cs.color;
+    pullSvgRefs(node, c, ctx);
     return c;
+  }
+  // <use href="#icon"> and url(#grad) often point into a sprite sheet elsewhere on the page; copy those in.
+  function pullSvgRefs(node, c, ctx) {
+    const root = node.getRootNode();
+    const lookup = (id) => (root.getElementById ? root.getElementById(id) : null) || document.getElementById(id);
+    let defs = null;
+    for (let pass = 0; pass < 3; pass++) {
+      const want = new Set();
+      for (const n of [c, ...c.querySelectorAll('*')]) {
+        for (const a of n.attributes) {
+          let m;
+          if ((a.name === 'href' || a.name === 'xlink:href') && a.value.startsWith('#')) want.add(a.value.slice(1));
+          const re = /url\(\s*['"]?#([^)'"\s]+)/g;
+          while ((m = re.exec(a.value))) want.add(m[1]);
+        }
+      }
+      let added = 0;
+      for (const id of want) {
+        try { if (c.querySelector('#' + CSS.escape(id))) continue; } catch (e) { continue; }
+        const ref = lookup(id);
+        if (!ref || ref.namespaceURI !== 'http://www.w3.org/2000/svg') continue;
+        if (!defs) { defs = ctx.od.createElementNS('http://www.w3.org/2000/svg', 'defs'); c.insertBefore(defs, c.firstChild); }
+        const k = ctx.od.importNode(ref, true);
+        k.querySelectorAll('script,foreignObject').forEach((n) => n.remove());
+        defs.appendChild(k);
+        added++;
+      }
+      if (!added) break;
+    }
+  }
+
+  // ---------- special content ----------
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const MATH_WRAP = /(^|\s)(katex|katex-display|MathJax|MathJax_Display|MathJax_SVG|MathJax_CHTML|MJXc-display)(\s|$)/;
+  // Shadow roots of web components (open, or closed via chrome.dom) - but never browser-internal ones.
+  const SHADOW_HOSTS = new Set(['article', 'aside', 'blockquote', 'body', 'div', 'footer', 'h1', 'h2', 'h3', 'h4', 'h5',
+    'h6', 'header', 'main', 'nav', 'p', 'section', 'span']);
+  function shadowOf(node) {
+    const t = node.localName;
+    if (!t.includes('-') && !SHADOW_HOSTS.has(t)) return null;
+    if (node.shadowRoot) return node.shadowRoot;
+    try { return chrome.dom && chrome.dom.openOrClosedShadowRoot ? chrome.dom.openOrClosedShadowRoot(node) : null; } catch (e) { return null; }
+  }
+  // Children as they are rendered: a shadow root replaces the light children, which come back through <slot>s.
+  function renderedChildren(node) {
+    if (node.localName === 'slot' && node.assignedNodes) {
+      const a = node.assignedNodes({ flatten: true });
+      return a.length ? a : [...node.childNodes];
+    }
+    const sr = shadowOf(node);
+    return sr ? [...sr.childNodes] : [...node.childNodes];
+  }
+  // KaTeX and MathJax keep MathML next to their visual output; Chrome draws MathML natively and it needs no
+  // stylesheet, unlike the visual HTML.
+  function cloneMath(m, ctx, block) {
+    const c = ctx.od.importNode(m, true);
+    c.querySelectorAll('annotation,annotation-xml,script').forEach((n) => n.remove());
+    for (const n of [c, ...c.querySelectorAll('*')]) {
+      for (const a of [...n.attributes]) {
+        if (/^on/i.test(a.name) || (/href$/i.test(a.name) && /^\s*javascript:/i.test(a.value))) n.removeAttribute(a.name);
+      }
+    }
+    if (block) { c.setAttribute('display', 'block'); }
+    return c;
+  }
+  function mathIn(node) {
+    const sr = shadowOf(node);
+    return (sr && sr.querySelector('math')) || node.querySelector('math');
+  }
+  // Charts such as Plotly stack several absolutely positioned <svg>/<canvas> layers; cloned one by one they
+  // would land under each other. Detect that and flatten the layers into one <svg>.
+  function graphicKids(node) {
+    const out = [];
+    for (const ch of node.children) {
+      if (ch.matches('svg, canvas') || ch.querySelector(':scope > svg, :scope > canvas')) out.push(ch);
+    }
+    return out;
+  }
+  function isLayered(node) {
+    const kids = graphicKids(node);
+    if (kids.length < 2) return false;
+    for (const ch of node.children) {
+      if (kids.includes(ch) || !(ch.innerText || '').trim()) continue;
+      const r = ch.getBoundingClientRect(), pos = getComputedStyle(ch).position;
+      if (r.width < 2 || r.height < 2 || pos === 'absolute' || pos === 'fixed') continue;   // toolbars, tooltips
+      return false;                                                                       // has real text of its own
+    }
+    const abs = kids.filter((k) => getComputedStyle(k).position === 'absolute').map((k) => k.getBoundingClientRect())
+      .filter((r) => r.width > 4 && r.height > 4);
+    for (let i = 0; i < abs.length; i++) {
+      for (let j = i + 1; j < abs.length; j++) {
+        const a = abs[i], b = abs[j];
+        const ov = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
+          Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+        if (ov >= 0.5 * Math.min(a.width * a.height, b.width * b.height)) return true;
+      }
+    }
+    return false;
+  }
+  function hiddenUpTo(el, stop) {
+    for (let e = el; e && e !== stop; e = e.parentElement) {
+      const cs = getComputedStyle(e);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') return true;
+    }
+    return false;
+  }
+  function compositeGraphic(node, ctx) {
+    const R = node.getBoundingClientRect();
+    if (R.width < 2 || R.height < 2) return null;
+    const od = ctx.od;
+    const w = Math.round(R.width), h = Math.round(R.height);
+    const out = od.createElementNS(SVG_NS, 'svg');
+    out.setAttribute('xmlns', SVG_NS);
+    out.setAttribute('width', w); out.setAttribute('height', h);
+    out.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    const parts = [...node.querySelectorAll('svg, canvas')].filter((el) =>
+      !(el.parentElement && el.parentElement.closest('svg')) &&
+      !el.closest('.modebar, .modebar-container, [role=toolbar]') && !hiddenUpTo(el, node));
+    for (const el of parts) {
+      const r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) continue;
+      const x = Math.round(r.left - R.left), y = Math.round(r.top - R.top);
+      if (el.localName === 'svg') {
+        const c = cloneSvg(el, ctx, getComputedStyle(el));
+        if (!c) continue;
+        c.setAttribute('x', x); c.setAttribute('y', y);
+        c.removeAttribute('style');
+        out.appendChild(c);
+      } else {
+        let data = null;
+        try { data = el.toDataURL('image/png'); } catch (e) { /* tainted */ }
+        if (!data || data.length < 200) continue;
+        const im = od.createElementNS(SVG_NS, 'image');
+        im.setAttribute('href', data);
+        im.setAttribute('x', x); im.setAttribute('y', y);
+        im.setAttribute('width', Math.round(r.width)); im.setAttribute('height', Math.round(r.height));
+        out.appendChild(im);
+      }
+    }
+    return out.childNodes.length ? out : null;
+  }
+  // <iframe>: same-origin ones are cloned like the page; others become a link (YouTube: its thumbnail).
+  function cloneFrame(node, ctx, cs, isRoot) {
+    if (!isRoot && (cs.display === 'none' || cs.visibility === 'hidden')) return null;
+    const r = node.getBoundingClientRect();
+    if (r.width < 24 || r.height < 24) return null;
+    let doc = null;
+    try { doc = node.contentDocument; } catch (e) { /* cross-origin */ }
+    if (doc && doc.body && ctx.depth < 3) {
+      const out = ctx.od.createElement('div');
+      ctx.depth++;
+      for (const ch of doc.body.childNodes) { const k = cloneEl(ch, ctx, null, false); if (k) out.appendChild(k); }
+      ctx.depth--;
+      if (out.textContent.trim() || out.querySelector('img,svg,math')) return out;
+    }
+    const src = node.src || node.getAttribute('data-src') || '';
+    if (!/^https?:/i.test(src)) return null;
+    const a = ctx.od.createElement('a');
+    const yt = src.match(/(?:youtube(?:-nocookie)?\.com\/embed\/|youtu\.be\/)([\w-]{11})/);
+    if (yt) {
+      a.setAttribute('href', 'https://www.youtube.com/watch?v=' + yt[1]);
+      const img = makeImg(ctx, ['https://i.ytimg.com/vi/' + yt[1] + '/hqdefault.jpg'], null);
+      if (img) { img.style.width = Math.round(Math.min(r.width, 640)) + 'px'; a.appendChild(img); a.appendChild(ctx.od.createElement('br')); }
+      a.appendChild(ctx.od.createTextNode('▶ ' + (node.title || 'Video') + ' (YouTube)'));
+    } else {
+      let label = node.title || '';
+      try { label = (label ? label + ' · ' : '') + new URL(src).host; } catch (e) { /* ignore */ }
+      a.setAttribute('href', src);
+      a.appendChild(ctx.od.createTextNode('Embedded content: ' + label));
+    }
+    const p = ctx.od.createElement('p');
+    p.appendChild(a);
+    return p;
+  }
+  // A picture drawn with CSS (hero images, avatars, figure tiles) and no text inside.
+  function bgImage(node, cs) {
+    const bi = cs.backgroundImage;
+    if (!bi || bi === 'none' || !bi.includes('url(')) return null;
+    const m = bi.match(/url\(\s*["']?([^"')]+)["']?\s*\)/);
+    if (!m || m[1].startsWith('data:image/svg')) return null;
+    const r = node.getBoundingClientRect();
+    if (r.width < 48 || r.height < 48 || (node.textContent || '').trim()) return null;
+    return abs(m[1], node.baseURI);
   }
 
   function applyStyle(out, cs, parentCs, tag) {
@@ -595,11 +836,21 @@
     if (node.nodeType !== 1) return null;
     if (ctx.excluded.has(node)) return null;
     const tag = node.localName;
+    if (tag === 'slot') {                           // inside a shadow root: render what is slotted in
+      const frag = od.createDocumentFragment();
+      for (const c of renderedChildren(node)) { const k = cloneEl(c, ctx, parentCs, false); if (k) frag.appendChild(k); }
+      return frag;
+    }
     const cs = getComputedStyle(node);
 
     if (tag === 'video') {
       const poster = node.getAttribute('poster');
-      return poster ? makeImg(ctx, [abs(poster)].filter(Boolean), null) : null;
+      return poster ? makeImg(ctx, [abs(poster, node.baseURI)].filter(Boolean), null) : null;
+    }
+    if (tag === 'iframe' || tag === 'frame') return cloneFrame(node, ctx, cs, isRoot);
+    if (tag === 'math') {
+      if (!isRoot && (cs.display === 'none' || cs.visibility === 'hidden')) return null;
+      return cloneMath(node, ctx, node.getAttribute('display') === 'block');
     }
     if (SKIP.has(tag)) return null;
     if (!isRoot && (cs.display === 'none' || cs.visibility === 'hidden')) return null;
@@ -608,6 +859,19 @@
       if (r.width <= 1 && r.height <= 1 && cs.overflow !== 'visible') return null; // sr-only text
     }
     if (tag === 'svg') return cloneSvg(node, ctx, cs);
+    if (tag === 'mjx-container' || tag === 'd-math' || MATH_WRAP.test(typeof node.className === 'string' ? node.className : '')) {
+      const m = mathIn(node);
+      if (m) {
+        const block = node.hasAttribute('block') || node.getAttribute('display') === 'true' ||
+          /katex-display|MathJax_Display|MJXc-display/.test(node.className || '') || !!node.querySelector('.katex-display') ||
+          (m.getAttribute('display') === 'block');
+        return cloneMath(m, ctx, block);
+      }
+    }
+    if (!ctx.inLayer && node.children.length > 1 && isLayered(node)) {
+      ctx.inLayer = true;
+      try { const g = compositeGraphic(node, ctx); if (g) return g; } finally { ctx.inLayer = false; }
+    }
     if (tag === 'canvas') {
       try { return makeImg(ctx, [node.toDataURL('image/png')], null); } catch (e) { return null; }
     }
@@ -621,7 +885,10 @@
       return makeImg(ctx, urls, node);
     }
 
-    const outTag = (tag.includes('-') || tag === 'form') ? 'div' : (tag === 'picture' ? 'span' : tag);
+    // Custom elements become a <span> when they render inline (math, citations, badges), else a <div>.
+    const outTag = (tag.includes('-') || tag === 'form' || tag === 'slot')
+      ? (/^inline/.test(cs.display) ? 'span' : 'div')
+      : (tag === 'picture' ? 'span' : tag);
     const out = od.createElement(outTag);
     for (const a of KEEP_ATTRS) if (node.hasAttribute(a)) out.setAttribute(a, node.getAttribute(a));
 
@@ -629,13 +896,18 @@
     let linkState = null;
     if (tag === 'a') {
       const href = node.getAttribute('href');
-      const full = href && !/^\s*javascript:/i.test(href) ? abs(href) : null;
+      const full = href && !/^\s*javascript:/i.test(href) ? abs(href, node.baseURI) : null;
       if (full) out.setAttribute('href', full);
       if (full && isImageUrl(full)) { linkState = { url: full, used: false }; ctx.link = linkState; }
     }
     if (ctx.keep) applyStyle(out, cs, parentCs, tag);
+    const bgUrl = bgImage(node, cs);
+    if (bgUrl) {
+      const im = makeImg(ctx, [bgUrl], null);
+      if (im) { im.style.width = Math.round(node.getBoundingClientRect().width) + 'px'; out.appendChild(im); }
+    }
 
-    for (let c = node.firstChild; c; c = c.nextSibling) {
+    for (const c of renderedChildren(node)) {
       const k = cloneEl(c, ctx, cs, false);
       if (k) out.appendChild(k);
     }
@@ -713,11 +985,11 @@ ul,ol{padding-left:1.6em}
 figure{margin:1em 0}figcaption{font-size:9.5pt;color:#555}`;
   const CSS_KEEP = `.wp2pdf-root{overflow-wrap:break-word}`;
 
-  function buildHtml(clones, ctx, url) {
+  function buildHtml(clones, ctx, url, title) {
     const od = ctx.od;
     const meta = od.createElement('meta'); meta.setAttribute('charset', 'utf-8'); od.head.appendChild(meta);
     const st = od.createElement('style'); st.textContent = CSS_BASE + (ctx.keep ? CSS_KEEP : CSS_CLEAN); od.head.appendChild(st);
-    od.title = document.title || 'page';
+    od.title = title || 'page';
     const root = od.createElement('div'); root.className = 'wp2pdf-root';
     od.body.appendChild(root);
     const block = (child) => {
@@ -751,12 +1023,23 @@ figure{margin:1em 0}figcaption{font-size:9.5pt;color:#555}`;
         (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) ? -1 : 1);
       const ctx = {
         od: document.implementation.createHTMLDocument(''),
-        images: [], keep: ui.keep.checked, link: null, excluded: new Set(excluded),
+        images: [], keep: ui.keep.checked, link: null, excluded: new Set(excluded), depth: 0, inLayer: false,
       };
-      const clones = roots.map((r) => cloneEl(r, ctx, null, true)).filter(Boolean);
+      // Collapsed <details> (FAQs, "show more", code folds) are part of what was picked: open them while copying.
+      const opened = [];
+      for (const r of roots) {
+        for (const d of [r, ...r.querySelectorAll('details')]) {
+          if (d.localName === 'details' && !d.open && !within(excluded, d) && !excluded.has(d)) { d.open = true; opened.push(d); }
+        }
+      }
+      let clones;
+      try { clones = roots.map((r) => cloneEl(r, ctx, null, true)).filter(Boolean); }
+      finally { for (const d of opened) d.open = false; }
       if (!clones.length) throw new Error('Nothing visible in the selection.');
       await inlineImages(ctx);
-      const html = buildHtml(clones, ctx, location.href);
+      const srcUrl = inSubframe && frameCtx.topUrl ? frameCtx.topUrl : location.href;
+      const title = document.title || frameCtx.topTitle || 'page';
+      const html = buildHtml(clones, ctx, srcUrl, title);
 
       const cfgKey = ui.saveCfg.checked ? savedKey : null;
       const all = await allConfigs();
@@ -765,7 +1048,7 @@ figure{margin:1em 0}figcaption{font-size:9.5pt;color:#555}`;
       setStatus('Opening editor…');
       await chrome.storage.local.set({
         [draftKey]: {
-          html, title: document.title, url: location.href, relPath: ui.rel.value, cfgKey,
+          html, title, url: srcUrl, relPath: ui.rel.value, cfgKey,
           margins: defCfg.margins || null, paper: defCfg.paper || null, landscape: !!defCfg.landscape, breakLevel: defCfg.breakLevel || 0, tight: !!defCfg.tight,
         },
       });
@@ -785,9 +1068,12 @@ figure{margin:1em 0}figcaption{font-size:9.5pt;color:#555}`;
   window.__wp2pdf = {
     toggle() { if (state.active) teardown(); else init(); },
     alive: () => !!(chrome.runtime && chrome.runtime.id),
+    isActive: () => state.active,
     stop() { state.busy = false; teardown(); },
   };
   async function init() {
+    if (window.__wp2pdfCtx) frameCtx = { ...frameCtx, ...window.__wp2pdfCtx };
+    if (inSubframe) { try { window.focus(); } catch (e) { /* ignore */ } }   // so Esc and arrow keys reach us
     try {
       const s = await chrome.storage.local.get(['keepStyle', 'includeHeader']);
       state.header = s.includeHeader !== false;
